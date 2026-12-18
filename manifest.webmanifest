@@ -1,0 +1,10 @@
+{
+  "name": "Monthly Employee Review",
+  "short_name": "MER",
+  "description": "Monthly employee review demo",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f2f5f1",
+  "theme_color": "#5ed21c",
+  "icons": []
+}
