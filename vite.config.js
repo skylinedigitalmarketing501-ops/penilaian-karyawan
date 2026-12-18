@@ -1,9 +1,10 @@
 import { defineConfig } from 'vite'
+import { buildOffline } from './pwa/build-offline.js'
 
 export default defineConfig({
   base: './',
   build: { assetsInlineLimit: 0 },
-  plugins: [{
+  plugins: [buildOffline(), {
     name: 'production-content-security-policy',
     apply: 'build',
     transformIndexHtml: {

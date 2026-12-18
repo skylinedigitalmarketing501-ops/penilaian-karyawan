@@ -1,3 +1,4 @@
+import { bindOfflinePanel } from './lib/offline.js';
 import { createBackup, readBackup } from './lib/backup.js';
 import { buildReport, classifyFollowUp, followUpLabels, isCalendarDate } from './lib/reports.js';
 import aspects from './data/aspects.json';import indicators from './data/rubric.json';import{calculate,classify}from './lib/scoring.js';
@@ -601,9 +602,14 @@ function profile() {
     '<button class="btn lime" id="save-backup">Unduh cadangan JSON</button>' +
     '<label class="local-field">Pilih cadangan <input class="field" type="file" id="backup-file" accept=".json,application/json"></label>' +
     '<p class="muted">Pemulihan mengganti seluruh data lokal. Unduh cadangan data saat ini jika ingin menyimpannya.</p>' +
-    '<button class="btn light" id="restore-backup" disabled>Pulihkan data</button><p id="backup-status" role="status"></p></section>');
+    '<button class="btn light" id="restore-backup" disabled>Pulihkan data</button><p id="backup-status" role="status"></p></section>' +
+    '<section class="glass workflow-panel" id="offline-panel"><h2 class="section">Pasang aplikasi</h2>' +
+    '<p class="summary" role="status" data-offline-status></p>' +
+    '<button class="btn lime" data-install-app hidden>Pasang aplikasi</button>' +
+    '<p class="muted" data-install-help hidden>Gunakan menu browser untuk memasang aplikasi. Di iPhone, buka menu Bagikan lalu pilih Tambah ke Layar Utama.</p></section>');
   $('#download').onclick = () => exportCsv();
   bindBackup();
+  bindOfflinePanel($('#offline-panel'));
   $('#companies-form').onsubmit = event => {
     event.preventDefault();
     const names = new FormData(event.currentTarget).getAll('company').map(value => value.trim());

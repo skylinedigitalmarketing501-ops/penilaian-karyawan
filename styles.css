@@ -53,3 +53,9 @@
   .report-grid tr { break-inside: avoid; }
   .report-grid th, .report-grid td { color: #111411; }
 }
+
+[data-install-app][hidden], [data-install-help][hidden] { display: none; }
+@media (max-width: 900px) {
+  .bottom { bottom: max(12px, env(safe-area-inset-bottom)); }
+  .main { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+}

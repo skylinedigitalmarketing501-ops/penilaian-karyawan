@@ -25,6 +25,7 @@ npm run build
 
 Draf, nama perusahaan, daftar karyawan, dan hasil tersimpan di profil browser yang digunakan. Perangkat atau profil browser lain memiliki penyimpanan sendiri. Hasil final dapat diekspor sebagai CSV.
 
+- [Akses offline dan pemasangan P5](docs/OFFLINE-P5.md)
 - [Cadangan, pemulihan, dan deployment P4](docs/RELEASE-P4.md)
 - [Blueprint](docs/BLUEPRINT.md)
 - [Arsip implementasi Supabase P1](docs/SUPABASE-P1.md)
