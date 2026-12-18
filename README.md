@@ -1,6 +1,6 @@
 # Monthly Employee Review
 
-Aplikasi mobile-first untuk penilaian kinerja bulanan lintas perusahaan.
+Aplikasi penilaian kinerja bulanan untuk tiga perusahaan. Aplikasi langsung membuka dashboard. Ubah nama perusahaan dari menu **Profil**, lalu tambahkan karyawan dan pilih periode dari menu **Karyawan**.
 
 ## Pengembangan lokal
 
@@ -11,10 +11,9 @@ npm test
 npm run build
 ```
 
-Tanpa konfigurasi Supabase, aplikasi membuka demo dengan data sintetis. Untuk mengaktifkan ruang kerja dengan login, isi `.env.local` berdasarkan `.env.example`.
+Draf, nama perusahaan, daftar karyawan, dan hasil tersimpan di profil browser yang digunakan. Perangkat atau profil browser lain memiliki penyimpanan sendiri. Hasil final dapat diekspor sebagai CSV.
 
 - [Blueprint](docs/BLUEPRINT.md)
-- [Panduan demo P0](docs/IMPLEMENTATION.md)
-- [Setup dan pengujian Supabase P1](docs/SUPABASE-P1.md)
+- [Arsip implementasi Supabase P1](docs/SUPABASE-P1.md)
 
-Gunakan data sintetis untuk pengujian. Jangan commit data karyawan, kata sandi, token sesi, atau API secret.
+Kode di repo ini dapat digunakan dengan data fiktif saat menguji. Simpan data karyawan dan arsip CSV di perangkat yang kamu kelola.

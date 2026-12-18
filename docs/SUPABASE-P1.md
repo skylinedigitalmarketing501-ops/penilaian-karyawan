@@ -1,5 +1,7 @@
 # Supabase P1
 
+Dokumen ini mengarsipkan konfigurasi P1. Aplikasi aktif menggunakan penyimpanan lokal melalui `main.js`. Konfigurasi Supabase di bawah berlaku untuk implementasi P1 terdahulu.
+
 P1 mencakup login email dan kata sandi, daftar karyawan berdasarkan cakupan perusahaan, periode bulanan, rubrik 8 aspek dengan 40 indikator, dan penyimpanan draf di PostgreSQL. Skala dan bobot awal mengikuti rubrik demo. Validasi kelengkapan, persetujuan, publikasi, dan hasil final karyawan masuk P2.
 
 ## Siapkan proyek pengujian
