@@ -18,3 +18,16 @@
 .local-form label, .local-filters label { display: grid; gap: 6px; font-size: 14px; }
 .local-form .btn { justify-self: start; }
 .local-form #company-status:empty { display: none; }
+
+.local-field { display: grid; gap: 6px; margin-block: 12px; font-size: 14px; }
+.workflow-panel { margin-top: 12px; }
+.workflow-detail { border-top: 1px solid #dce4da; margin-top: 8px; padding-top: 8px; }
+.workflow-detail summary { cursor: pointer; padding: 10px 0; }
+.workflow-events { padding-left: 22px; }
+.workflow-events li { padding-block: 6px; }
+.workflow-events p { margin: 4px 0 0; }
+.local-score { text-align: center; }
+.local-score .pill { color: #111411; }
+.score-options { gap: 7px; }
+.btn:disabled { opacity: .55; cursor: default; }
+#workflow-error:empty { display: none; }
