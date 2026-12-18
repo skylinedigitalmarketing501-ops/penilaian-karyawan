@@ -113,3 +113,66 @@ body { line-height: 1.5; }
   @keyframes appear { from { opacity: .4; transform: translateY(4px) scale(.94); } to { opacity: 1; transform: none; } }
   @keyframes loading { from { opacity: .55; } to { opacity: 1; } }
 }
+
+/* Strong primary actions, clearer hierarchy, and a compact mobile layout. */
+.btn { background: #174a32; color: #fff; border-radius: 13px; font-size: .83rem; font-weight: 780; }
+.btn.lime, .btn.accent { background: #285d35; color: #fff; box-shadow: 0 3px 8px #15382322; }
+.btn.light { background: #e6efe7; color: #173c29; border: 1px solid #bdd2c2; }
+.btn:not(:disabled):hover { filter: brightness(1.08); }
+.navlink.active { background: #5ed21c; color: #112818; }
+.bottom .navlink.active { background: #174a32; color: #fff; }
+.main { padding-top: 22px; }
+.glass { border-color: #dce7dc; border-radius: 22px; }
+.home-hero { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 16px; padding: clamp(18px,4vw,34px); border-radius: 24px; color: white; background: #19432e; margin-bottom: 18px; overflow: hidden; }
+.home-hero .title, .home-hero .muted { color: #fff; }
+.home-hero .btn.accent { background: #c9f2a7; color: #14311f; }
+.hero-mark { display: grid; place-items: center; width: clamp(66px,16vw,140px); aspect-ratio: 1; border-radius: 24px; background: #28573b; color: #c9f2a7; transform: rotate(-8deg); }
+.hero-mark .ui-icon { width: 56%; height: 56%; }
+.destination { border-color: #ccddcd; }
+.destination-copy, .employee-hero > div, .item > div { min-width: 0; overflow-wrap: anywhere; }
+.home-review .destination-icon { background: #ddf1df; color: #1c5739; }
+.home-employees .destination-icon { background: #e0eeff; color: #214d77; }
+.home-reports .destination-icon { background: #fff0cf; color: #754a12; }
+.home-profile .destination-icon { background: #eee6fc; color: #554078; }
+.sign-in { min-height: 100dvh; display: grid; grid-template-rows: minmax(230px, .9fr) minmax(0,auto); max-width: 560px; margin-inline: auto; background: #e4efdd; }
+.sign-in-art { position: relative; min-height: 250px; max-height: 54dvh; overflow: hidden; isolation: isolate; }
+.sign-in-art .brand { position: absolute; z-index: 1; top: max(18px, env(safe-area-inset-top)); left: 22px; padding: 8px 12px; background: #fafff7; border-radius: 16px; }
+.sign-in-art img { width: 100%; height: 100%; display: block; object-fit: cover; object-position: center 55%; }
+.sign-in-sheet { display: grid; gap: 12px; align-content: start; z-index: 1; min-width: 0; margin-top: -24px; padding: 17px clamp(18px,5vw,36px) max(26px, env(safe-area-inset-bottom)); background: white; border: 1px solid #dce7dc; border-radius: 28px 28px 0 0; box-shadow: 0 -6px 22px #23432610; }
+.sign-in-sheet h1 { font-size: clamp(1.55rem,6vw,2rem); line-height: 1.17; margin: 0; letter-spacing: -.045em; }
+.sign-in-sheet p { margin: 0; color: #405146; }
+.sign-in-sheet p:empty { display: none; }
+.sign-in-sheet .local-field { margin-block: 4px; }
+.sheet-handle { width: 38px; height: 4px; border-radius: 9px; background: #becbc1; justify-self: center; margin-bottom: 6px; }
+.employee-hero { display: flex; align-items: center; gap: 14px; background: #e9f4e8; margin-block: 12px; }
+.employee-hero .page-heading, .employee-hero p { margin-bottom: 0; }
+.employee-hero .avatar { flex: 0 0 44px; height: 44px; background: #174a32; color: white; }
+.employee-toolbar, .employee-history { margin-top: 12px; }
+.employee-history .section { margin-top: 0; }
+.employee-period { max-width: 210px; }
+#employee-export-status:empty { display: none; }
+.employee-chart { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: clamp(4px,2vw,14px); padding-top: 8px; }
+.employee-chart-column { display: grid; justify-items: center; grid-template-rows: 22px 126px 22px; align-items: center; min-width: 0; }
+.employee-chart-bar { position: relative; display: flex; align-items: end; width: clamp(12px,6vw,37px); height: 126px; background: #ecf2ec; border-radius: 9px 9px 4px 4px; }
+.employee-chart-bar i { width: 100%; background: #28784a; border-radius: 8px 8px 3px 3px; }
+.chart-value, .chart-month { font-size: clamp(.64rem,2.5vw,.81rem); font-variant-numeric: tabular-nums; color: #2e4938; }
+.report-table th, .report-table td, .summary, .workflow-history { overflow-wrap: anywhere; }
+.report-table th, .report-table td { min-width: 54px; }
+.employee-history .item { gap: 10px; }
+.employee-history .item strong { overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .employee-actions { width: 100%; }
+  .item:has(.employee-actions) { flex-wrap: wrap; }
+  .employee-toolbar .btn { flex: 1 1 auto; }
+}
+@media (min-width: 700px) {
+  .sign-in { margin-block: 30px; min-height: min(740px,92dvh); overflow: hidden; border-radius: 28px; box-shadow: 0 8px 42px #18372115; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sign-in-sheet { animation: sheet-in .34s cubic-bezier(.18,.68,.25,1) both; }
+  @keyframes sheet-in { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: translateY(0); } }
+}
+
+.bottom .navlink:not(.active) { color: #3e5847; }
+.home-hero .btn { display: inline-flex; align-items: center; gap: 8px; }
+.employee-history .item > div { flex: 1 1 120px; }

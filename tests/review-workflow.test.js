@@ -10,10 +10,11 @@ const indicators = [
 const now = '2026-12-18T01:00:00.000Z'
 const context = { aspects, indicators, scores: { A01: 3, B01: 'NA' }, notes: { naReasons: { B01: 'Area administrasi' } }, now }
 
-test('submission requires all answers, N/A reasons, and notes for extreme scores', () => {
+test('submission requires all answers, N/A reasons, and notes for scores 1 and 2', () => {
   assert.equal(validateReview({ A01: 3 }, {}, aspects, indicators).code, 'B01')
   assert.equal(validateReview(context.scores, {}, aspects, indicators).code, 'B01')
-  assert.equal(validateReview({ A01: 5, B01: 3 }, {}, aspects, indicators).code, 'A01')
+  assert.equal(validateReview({ A01: 2, B01: 3 }, {}, aspects, indicators).code, 'A01')
+  assert.equal(validateReview({ A01: 5, B01: 3 }, {}, aspects, indicators).total, 88)
   assert.equal(validateReview({ A01: null, B01: 3 }, {}, aspects, indicators).code, 'A01')
   assert.match(validateReview(
     { A01: 'NA', B01: 'NA' }, { naReasons: { A01: 'A', B01: 'B' } }, aspects, indicators

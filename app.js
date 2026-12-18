@@ -66,7 +66,7 @@ const sections = [
   ['reports', 'Laporan', 'Lihat tren dan tindak lanjut.'],
   ['profile', 'Pengaturan', 'Kelola perusahaan, akun, dan cadangan.']
 ];
-const topLevelPage = page => ['assessment', 'summary'].includes(page) ? 'review' : page;
+const topLevelPage = page => ['assessment', 'summary'].includes(page) ? 'review' : page === 'employee-detail' ? 'employees' : page;
 
 function nav() {
   const active = topLevelPage(state.page);
@@ -92,9 +92,12 @@ function head(title, desc) {
 }
 
 function dashboard() {
-  shell(head('Beranda', 'Penilaian kinerja bulanan') +
+  shell('<section class="home-hero"><div class="home-hero-text">' +
+    head('Beranda', 'Penilaian kinerja bulanan') +
+    '<button class="btn accent" data-goto="review">' + icon('review') + 'Buka penilaian</button></div>' +
+    '<div class="hero-mark" aria-hidden="true">' + icon('review') + '</div></section>' +
     '<div class="home-menu">' + sections.slice(1).map(([page, label, description]) =>
-    '<button class="destination glass" data-goto="' + page + '"><span class="destination-icon">' + icon(page) +
+    '<button class="destination glass home-' + page + '" data-goto="' + page + '"><span class="destination-icon">' + icon(page) +
     '</span><span class="destination-copy"><strong>' + label + '</strong><span>' + description +
     '</span></span><span class="destination-arrow">' + icon('arrow') + '</span></button>').join('') + '</div>');
   wireCommon();
@@ -151,8 +154,9 @@ function employeesPage() {
         return '<div class="item"><div class="employee"><div class="avatar">' + esc(employee.name[0]) +
           '</div><div><div class="name">' + esc(employee.name) + (employee.sample ? ' (contoh lama)' : '') +
           '</div><div class="muted">' + esc(employee.role) + ' · ' + esc(companyName(employee)) +
-          '</div><div class="muted">' + statusLabels[status] + '</div></div></div><button class="btn" data-employee="' + esc(employee.id) + '">' +
-          reviewActionLabel(employee.id) + '</button></div>';
+          '</div><div class="muted">' + statusLabels[status] + '</div></div></div><div class="actions employee-actions"><button class="btn light" data-employee-profile="' +
+          esc(employee.id) + '">Profil karyawan</button><button class="btn" data-employee="' + esc(employee.id) + '">' +
+          reviewActionLabel(employee.id) + '</button></div></div>';
       }).join('') || emptyState(query ? 'Tidak ada karyawan yang cocok.' : 'Belum ada karyawan di perusahaan yang dipilih.', 'employees');
     wireCommon();
   }
@@ -259,7 +263,7 @@ function indicatorForm(item, score, notes) {
     detail = '<label class="local-field">Alasan N/A <input class="field" data-na-reason="' +
       item.code + '" value="' + esc(notes.naReasons?.[item.code]) + '"></label>';
   } else if ([1, 2, 5].includes(score)) {
-    detail = '<label class="local-field">Catatan pendukung <textarea class="field" data-proof="' +
+    detail = '<label class="local-field">Catatan pendukung' + (score === 5 ? ' (opsional)' : ' (wajib)') + ' <textarea class="field" data-proof="' +
       item.code + '">' + esc(notes.proof?.[item.code]) + '</textarea></label>';
   }
   return '<div class="question" id="indicator-' + item.code + '" tabindex="-1"><div class="muted">' +
@@ -340,6 +344,72 @@ async function applyAction(action, reason) {
   }
 }
 function periodLabel(p){const [y,m]=p.split('-');return new Intl.DateTimeFormat('id-ID',{month:'long',year:'numeric'}).format(new Date(y+'-'+m+'-01T12:00:00'))}
+function employeePage() {
+  const employee = selected();
+  if (!employee) { employeesPage(); return; }
+  const report = buildReport(state.records, [employee], state.period, 6, employee.id);
+  const latest = report.rows[0]?.record;
+  const links = report.rows.map(({ record: item }) =>
+    '<div class="item"><div><strong>' + periodLabel(item.period) + '</strong><div class="muted">' +
+    classify(item.total)[1] + '</div></div><strong>' + format(item.total) +
+    '</strong><button class="btn light" data-employee-history="' + esc(item.period) +
+    '" aria-label="Lihat penilaian ' + periodLabel(item.period) + '">Lihat detail</button></div>').join('');
+  shell('<div class="actions employee-back"><button class="btn light" data-goto="employees">Kembali ke karyawan</button></div>' +
+    '<section class="employee-hero glass"><span class="avatar">' + esc(employee.name[0]) + '</span>' +
+    '<div>' + head(esc(employee.name), [employee.role, employee.department, companyName(employee)].map(esc).join(' · ')) +
+    '</div></section><div class="actions employee-toolbar"><button class="btn" data-employee="' + esc(employee.id) + '">' +
+    reviewActionLabel(employee.id) + '</button><button class="btn accent" id="employee-pdf"' +
+    (latest ? '' : ' disabled') + '>Unduh laporan PDF</button></div><p id="employee-export-status" role="status"></p>' +
+    '<label class="local-field employee-period">Periode akhir <input class="field" type="month" id="employee-period" value="' +
+    esc(state.period) + '"></label><section class="glass employee-history"><h2 class="section">Tren kinerja 6 bulan</h2>' +
+    (latest ? employeeChart(report.months) : emptyState('Belum ada penilaian final pada periode ini.', 'reports')) +
+    '</section><section class="glass employee-history"><h2 class="section">Riwayat penilaian</h2>' +
+    (links || '<p class="muted">Hasil final akan muncul di sini.</p>') + '</section>');
+  $('#employee-period').onchange = event => changePeriod(event.target.value);
+  if (latest) bindEmployeePdf('#employee-pdf', '#employee-export-status', employee, report, latest);
+  document.querySelectorAll('[data-employee-history]').forEach(button => {
+    button.onclick = () => {
+      state.period = button.dataset.employeeHistory;
+      navigate('summary');
+    };
+  });
+  wireCommon();
+}
+
+function employeeChart(months) {
+  return '<div class="employee-chart" role="group" aria-label="Grafik nilai final dari 0 sampai 100">' +
+    months.map(month => {
+      const value = month.average;
+      const accessible = periodLabel(month.period) + ': ' + (value == null ? 'belum dinilai' : format(value) + ' dari 100');
+      return '<div class="employee-chart-column" aria-label="' + accessible + '"><span class="chart-value">' +
+        (value == null ? '—' : format(value)) + '</span><div class="employee-chart-bar" aria-hidden="true"><i style="height:' +
+        (value ?? 0) + '%"></i></div><span class="chart-month">' + month.period.slice(5) + '/' + month.period.slice(2, 4) + '</span></div>';
+    }).join('') + '</div>';
+}
+
+function bindEmployeePdf(buttonSelector, statusSelector, employee, report, latest) {
+  $(buttonSelector).onclick = async event => {
+    const button = event.currentTarget;
+    const status = $(statusSelector);
+    button.disabled = true;
+    status.textContent = 'Menyiapkan laporan PDF…';
+    try {
+      const { downloadEmployeePdf } = await import('./lib/employee-pdf.js');
+      const oldNotes = state.notes[recordKey(employee.id, latest.period)];
+      downloadEmployeePdf({
+        employee, company: companyName(employee), periodLabel, report,
+        breakdown: latest.breakdown ?? result(latest.scores).breakdown, indicators,
+        notes: { proof: latest.proof ?? oldNotes?.proof, naReasons: latest.naReasons ?? oldNotes?.naReasons },
+        followUps: state.followUps.filter(item => item.employee === employee.id &&
+          item.period >= report.months[0].period && item.period <= report.months.at(-1).period)
+      });
+      status.textContent = 'Unduhan laporan dimulai.';
+    } catch {
+      status.textContent = 'Laporan gagal diunduh. Coba lagi.';
+    } finally { button.disabled = false; }
+  };
+}
+
 function summary() {
   const employee = selected();
   if (!employee) { reviewQueue(); return; }
@@ -371,15 +441,9 @@ function summary() {
     esc(snapshot.evaluation || '—') + '</p></div>' + workflowHistory(workflow) + (finalized ? reviewCoaching(finalized) : '') +
     '<div class="glass span4">' + summaryActions(status) + '<p id="workflow-error" role="alert"></p></div></div>');
   if (finalized) {
-    $('#print').onclick = () => window.print();
+    bindEmployeePdf('#print', '#workflow-error', employee, buildReport(state.records, [employee], state.period, 6, employee.id), finalized);
     $('#csv').onclick = () => exportCsv([finalized]);
-    $('#employee-trend').onclick = () => {
-      state.companyFilter = String(employee.company);
-      state.reportEmployee = employee.id;
-      state.page = 'reports';
-      save();
-      render();
-    };
+    $('#employee-trend').onclick = () => navigate('employee-detail');
     bindCoaching(finalized);
   } else if (status === 'submitted') {
     $('#approve-review').onclick = () => applyAction('approve');
@@ -412,7 +476,7 @@ function workflowHistory(workflow) {
 function summaryActions(status) {
   const back = '<button class="btn light" data-goto="review">Daftar penilaian</button>';
   if (status === 'published') {
-    return '<div class="actions"><button class="btn" id="print">Cetak / PDF</button><button class="btn light" id="csv">Ekspor CSV</button><button class="btn light" id="employee-trend">Laporan karyawan</button>' + back + '</div>';
+    return '<div class="actions"><button class="btn" id="print">Unduh laporan PDF</button><button class="btn light" id="csv">Ekspor CSV</button><button class="btn light" id="employee-trend">Profil karyawan</button>' + back + '</div>';
   }
   if (status === 'approved') {
     return '<p>Finalisasi akan mengunci nilai dan memasukkannya ke dashboard.</p><div class="actions">' +
@@ -686,6 +750,12 @@ function profile() {
   };
 }
 function wireCommon() {
+  document.querySelectorAll('[data-employee-profile]').forEach(button => {
+    button.onclick = () => {
+      state.selected = button.dataset.employeeProfile;
+      navigate('employee-detail');
+    };
+  });
   document.querySelectorAll('[data-goto]').forEach(button => {
     button.onclick = () => navigate(button.dataset.goto);
   });
@@ -704,6 +774,7 @@ function wireCommon() {
 function render() {
   if (state.page === 'dashboard') dashboard();
   else if (state.page === 'employees') employeesPage();
+  else if (state.page === 'employee-detail') employeePage();
   else if (state.page === 'review') reviewQueue();
   else if (state.page === 'assessment') reviewForm();
   else if (state.page === 'summary') summary();
