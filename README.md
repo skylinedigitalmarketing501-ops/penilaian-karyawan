@@ -1,19 +1,20 @@
 # Monthly Employee Review
 
-Mobile-first aplikasi penilaian kinerja karyawan bulanan untuk multi-perusahaan.
+Aplikasi mobile-first untuk penilaian kinerja bulanan lintas perusahaan.
 
-## Status
+## Pengembangan lokal
 
-**Tahap P0: Blueprint + functional frontend prototype (demo only).** Belum terhubung ke database dan belum siap menyimpan data karyawan nyata.
+```sh
+npm ci
+npm run dev
+npm test
+npm run build
+```
 
-## Desain
+Tanpa konfigurasi Supabase, aplikasi membuka demo dengan data sintetis. Untuk mengaktifkan ruang kerja dengan login, isi `.env.local` berdasarkan `.env.example`.
 
-- Lime `#5ED21C`, black `#111411`, white `#FFFFFF`
-- iOS-inspired frosted glass, Bento Grid, Plus Jakarta Sans
-- Mobile-first dan responsive desktop
+- [Blueprint](docs/BLUEPRINT.md)
+- [Panduan demo P0](docs/IMPLEMENTATION.md)
+- [Setup dan pengujian Supabase P1](docs/SUPABASE-P1.md)
 
-## Prinsip penilaian
-
-8 aspek, 40 indikator, skala BARS 1–5, bobot total 100%, riwayat bulanan, verifikasi HRD, evaluasi dan tindak lanjut.
-
-Lihat [blueprint](docs/BLUEPRINT.md) untuk spesifikasi dan roadmap. **Repositori public: jangan commit data pribadi karyawan, password, atau secrets.**
+Gunakan data sintetis untuk pengujian. Jangan commit data karyawan, kata sandi, token sesi, atau API secret.
