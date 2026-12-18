@@ -59,3 +59,57 @@
   .bottom { bottom: max(12px, env(safe-area-inset-bottom)); }
   .main { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
 }
+
+/* Keep the glass effect on fixed navigation to reduce scroll repaint. */
+:root { background: #edf1eb; font-weight: 520; }
+body { line-height: 1.5; }
+.app { background: radial-gradient(ellipse at 100% 0%, #e3f3d8, transparent 35%), #f4f6f2; }
+.glass { background: #fff; backdrop-filter: none; border-color: #e9eee6; box-shadow: 0 4px 16px #15281409; }
+.glass.dark { background: #192515; border-color: #192515; }
+.glass .muted, .page-heading .muted { color: #4c574a; font-size: .85rem; }
+.glass.dark .muted { color: #e1efda; }
+.title { font-size: clamp(1.85rem, 5vw, 2.7rem); font-weight: 850; letter-spacing: -.06em; margin-bottom: 0; }
+.section, .name { font-weight: 760; }
+.page-heading { margin-bottom: 20px; }
+.page-heading p { margin-top: 3px; }
+.top { min-height: 44px; margin-bottom: 20px; }
+.brand { display: flex; align-items: center; gap: 9px; white-space: nowrap; line-height: 1.15; }
+.brand-name { font-size: 1.03rem; font-weight: 850; letter-spacing: -.04em; }
+.brand-mark { display: grid; place-items: center; border-radius: 11px; width: 34px; height: 34px; color: #111411; background: #5ed21c; }
+.brand-mark svg { width: 25px; height: 25px; }
+.sidebar .brand { margin: 0 6px 24px; }
+.sidebar nav { display: grid; gap: 8px; }
+.ui-icon { display: block; width: 21px; height: 21px; flex: 0 0 auto; }
+.connection { display: inline-flex; align-items: center; gap: 5px; color: #355233; font-size: .74rem; font-weight: 750; text-align: right; }
+.connection .ui-icon { width: 17px; height: 17px; }
+.navlink { min-height: 44px; }
+.btn, .scorebtn { min-height: 44px; }
+.home-menu { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.destination { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; color: #111411; text-align: left; min-height: 108px; }
+.destination-icon, .empty-symbol { display: grid; place-items: center; color: #285315; background: #e4f4db; border-radius: 15px; width: 45px; height: 45px; }
+.destination-copy { display: grid; gap: 4px; }
+.destination-copy strong { font-size: 1rem; font-weight: 800; }
+.destination-copy span { font-size: .83rem; color: #4c574a; }
+.destination-arrow { color: #485545; }
+.empty-state { display: grid; justify-items: center; gap: 7px; }
+.empty-state p { margin: 0; }
+.entry { max-width: 460px; min-height: 100dvh; margin: auto; padding: 8dvh 16px; }
+.entry form, .skeleton-card { display: grid; gap: 14px; background: #fff; border: 1px solid #e3ebe0; border-radius: 24px; padding: 24px; }
+.entry h1, .entry p { margin: 0; }
+.skeleton-line, .skeleton-block { border-radius: 10px; background: #e6ece3; height: 20px; }
+.skeleton-line.short { width: 62%; }
+.skeleton-block { height: 70px; }
+@media (max-width: 640px) {
+  .home-menu { grid-template-columns: 1fr; }
+  .destination { min-height: 82px; }
+  .bottom .navlink { min-width: 0; flex: 1; justify-content: center; padding-inline: 0; }
+  .bottom { gap: 2px; padding-inline: 5px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .empty-symbol { animation: appear .25s ease-out both; }
+  .skeleton-line, .skeleton-block { animation: loading 1.2s alternate ease-in-out infinite; }
+  .destination { transition: transform .15s ease, border-color .15s ease; }
+  .destination:active { transform: scale(.98); }
+  @keyframes appear { from { opacity: .4; transform: translateY(4px) scale(.94); } to { opacity: 1; transform: none; } }
+  @keyframes loading { from { opacity: .55; } to { opacity: 1; } }
+}

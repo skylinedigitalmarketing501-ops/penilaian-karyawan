@@ -1,3 +1,4 @@
+import { brand, emptyState, icon } from './lib/interface.js';
 import { bindOfflinePanel } from './lib/offline.js';
 import { createBackup, readBackup } from './lib/backup.js';
 import { buildReport, classifyFollowUp, followUpLabels, isCalendarDate } from './lib/reports.js';
@@ -5,28 +6,46 @@ import aspects from './data/aspects.json';import indicators from './data/rubric.
 const $=s=>document.querySelector(s);
 import { reviewStatus, statusLabels, transitionReview } from './lib/review-workflow.js';
 import { dateKey, loadLocalState, monthKey, recentMonths, storageKey } from './lib/local-data.js';
-let storedState = localStorage.getItem(storageKey);
-const state = loadLocalState(localStorage);
+export function mountApp(storage = localStorage, { cloud = false, logout } = {}) {
+let storedState = storage.getItem(storageKey);
+let saving = Promise.resolve();
+let connection = cloud ? 'Supabase' : 'Mode lokal';
+const state = loadLocalState(storage);
+
+function paintConnection() {
+  const node = $('#connection');
+  if (!node) return;
+  node.innerHTML = icon(cloud ? 'cloud' : 'lock') + '<span id="connection-text"></span>';
+  $('#connection-text').textContent = connection;
+}
 const employees = state.employees;
 const visibleEmployees = () => employees.filter(employee =>
   state.companyFilter === '' || employee.company === Number(state.companyFilter));
 const companyName = employee => state.companies[employee.company];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function save(value = state) {
-  try {
-    if (localStorage.getItem(storageKey) !== storedState) {
-      alert('Data berubah di tab lain. Halaman akan dimuat ulang agar perubahan terbaru tidak tertimpa.');
-      location.reload();
+async function save(value = state) {
+  const next = JSON.stringify(value);
+  const task = saving.then(async () => {
+    try {
+      if (storage.getItem(storageKey) !== storedState) {
+        alert('Data berubah di tab lain. Halaman akan dimuat ulang.');
+        location.reload();
+        return false;
+      }
+      if (next === storedState) return true;
+      if (cloud) { connection = 'Menyimpan…'; paintConnection(); }
+      await storage.setItem(storageKey, next);
+      storedState = next;
+      if (cloud) { connection = 'Tersimpan di Supabase'; paintConnection(); }
+      return true;
+    } catch (error) {
+      if (cloud) { connection = 'Perubahan belum tersimpan'; paintConnection(); }
+      alert(cloud ? error.message || 'Perubahan Supabase gagal disimpan.' : 'Perubahan gagal disimpan di browser.');
       return false;
     }
-    const next = JSON.stringify(value);
-    localStorage.setItem(storageKey, next);
-    storedState = next;
-    return true;
-  } catch {
-    alert('Perubahan gagal disimpan di browser.');
-    return false;
-  }
+  });
+  saving = task.catch(() => {});
+  return task;
 }
 const recordKey=(id,p)=>id+'|'+p;
 const selected=()=>employees.find(e=>e.id===state.selected);
@@ -40,19 +59,55 @@ function employeeStatus(id) {
 }
 const result=(scores)=>calculate(scores,aspects,indicators);
 const format=n=>n==null?'—':n.toFixed(1);
-function nav(){return [['dashboard','⌂','Home'],['review','☷','Review'],['employees','♙','Karyawan'],['reports','▥','Laporan'],['profile','◎','Profil']].map(([page,ico,label])=>'<button class="navlink '+(page===state.page?'active':'')+'" data-page="'+page+'"><span class="icon">'+ico+'</span>'+label+'</button>').join('')}
-function shell(body){$('#root').innerHTML='<div class="app"><aside class="sidebar"><div class="logo">Monthly<strong>Review.</strong></div>'+nav()+'<div class="muted" style="margin-top:auto;color:#b7c7b6">Data di perangkat ini</div></aside><main class="main"><div class="top"><div class="muted">MONTHLY EMPLOYEE REVIEW</div><span class="tag">MODE LOKAL</span></div><div class="notice">Data tersimpan di profil browser ini.</div>'+body+'</main><div class="bottom">'+nav()+'</div></div>';bindNav()}
-function bindNav(){document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{state.page=b.dataset.page;save();render()})}
-function head(title,desc){return '<div class="muted">'+desc+'</div><h1 class="title">'+title+'</h1>'}
-function dashboard(){const team=visibleEmployees();const summaries=team.map(e=>({e,r:record(e.id)}));const completed=summaries.filter(x=>x.r).length;const average=summaries.filter(x=>x.r).reduce((s,x)=>s+x.r.total,0)/(completed||1);const teamIds=new Set(team.map(e=>e.id));const attention=coachingRows(team).filter(row=>['dueSoon','overdue'].includes(row.kind));const trend=recentMonths(state.period).map(p=>{const rs=state.records.filter(r=>r.period===p&&teamIds.has(r.employee));return {label:p.slice(5),value:rs.length?rs.reduce((s,r)=>s+r.total,0)/rs.length:0,has:!!rs.length}});shell(head('Dashboard','Penilaian kinerja bulanan')+scopeFields()+(attention.length?'<div class="glass row between local-filters"><div role="status">'+attention.length+' tindak lanjut jatuh tempo dalam 7 hari atau sudah terlambat.</div><button class="btn light" id="dashboard-coaching">Lihat tindak lanjut</button></div>':'')+'<div class="grid"><div class="glass hero span2"><div><div class="muted">Penilaian '+periodLabel(state.period)+'</div><div class="big">'+completed+' / '+team.length+'</div><div class="muted">Penilaian final</div><div class="bar"><div class="fill" style="width:'+(completed/(team.length||1)*100)+'%"></div></div></div><div style="font-size:42px">✦</div></div><div class="glass"><div class="muted">Rata-rata</div><div class="stat">'+(completed?format(average):'—')+'</div><div class="muted">Dari nilai final</div></div><div class="glass"><div class="muted">Belum final</div><div class="stat">'+(team.length-completed)+'</div><div class="muted">Periode aktif</div></div><div class="glass dark span2"><div class="muted" style="color:#aeef92">PERFORMANCE INSIGHT</div><h2 style="font-size:18px;line-height:1.45">Nilai karyawan untuk periode ini.</h2><button class="btn lime" data-goto="review">Buka penilaian →</button></div><div class="glass span2"><div class="row between"><b>Tren rata-rata</b><span class="muted">6 bulan</span></div><div class="track">'+trend.map(t=>'<div class="column"><i style="height:'+(t.has?t.value:3)+'%;background:'+(t.has?'#5ed21c':'#d6ded4')+'"></i>'+t.label+'</div>').join('')+'</div></div><div class="glass span4"><div class="row between"><b>Daftar karyawan</b><button class="btn light" data-goto="employees">Lihat semua</button></div>'+summaries.slice(0,5).map(({e,r})=>'<div class="item"><div class="employee"><div class="avatar">'+esc(e.name[0])+'</div><div><div class="name">'+esc(e.name)+'</div><div class="muted">'+esc(e.role)+'</div></div></div><div class="row"><div class="score">'+(r?format(r.total):statusLabels[employeeStatus(e.id)])+'</div><button class="btn light" data-employee="'+esc(e.id)+'">'+(r?'Lihat hasil':reviewActionLabel(e.id))+'</button></div></div>').join('')+(team.length?'':'<p class="empty">Belum ada karyawan dalam pilihan ini.</p>')+'</div></div>');wireCommon();bindScope();
-  if (attention.length) $('#dashboard-coaching').onclick = () => {
-    state.reportEmployee = '';
-    state.page = 'reports';
-    save();
-    render();
-    $('#coaching-section').scrollIntoView({ block: 'start' });
-  };
+const sections = [
+  ['dashboard', 'Beranda', ''],
+  ['review', 'Penilaian', 'Isi draf, periksa, dan finalisasi.'],
+  ['employees', 'Karyawan', 'Kelola karyawan dari tiga perusahaan.'],
+  ['reports', 'Laporan', 'Lihat tren dan tindak lanjut.'],
+  ['profile', 'Pengaturan', 'Kelola perusahaan, akun, dan cadangan.']
+];
+const topLevelPage = page => ['assessment', 'summary'].includes(page) ? 'review' : page;
+
+function nav() {
+  const active = topLevelPage(state.page);
+  return sections.map(([page, label]) => '<button class="navlink' + (page === active ? ' active' : '') +
+    '" data-page="' + page + '"' + (page === active ? ' aria-current="page"' : '') + '>' +
+    icon(page) + '<span>' + label + '</span></button>').join('');
 }
+
+function shell(body) {
+  $('#root').innerHTML = '<div class="app"><aside class="sidebar"><div class="brand">' + brand() +
+    '</div><nav aria-label="Navigasi utama">' + nav() + '</nav></aside><main class="main" id="main-content">' +
+    '<header class="top"><div class="brand">' + brand() + '</div><span class="connection" id="connection" role="status"></span></header>' +
+    body + '</main><nav class="bottom" aria-label="Navigasi seluler">' + nav() + '</nav></div>';
+  paintConnection();
+  document.querySelectorAll('[data-page]').forEach(button => {
+    button.onclick = () => navigate(button.dataset.page);
+  });
+}
+
+function head(title, desc) {
+  return '<header class="page-heading"><h1 class="title" tabindex="-1">' + title + '</h1>' +
+    '<p class="muted">' + desc + '</p></header>';
+}
+
+function dashboard() {
+  shell(head('Beranda', 'Penilaian kinerja bulanan') +
+    '<div class="home-menu">' + sections.slice(1).map(([page, label, description]) =>
+    '<button class="destination glass" data-goto="' + page + '"><span class="destination-icon">' + icon(page) +
+    '</span><span class="destination-copy"><strong>' + label + '</strong><span>' + description +
+    '</span></span><span class="destination-arrow">' + icon('arrow') + '</span></button>').join('') + '</div>');
+  wireCommon();
+}
+
+function navigate(page) {
+  state.page = page;
+  save();
+  render();
+  window.scrollTo(0, 0);
+  $('h1')?.focus({ preventScroll: true });
+}
+
 function companyOptions(selectedCompany) {
   return state.companies.map((name, index) =>
     '<option value="' + index + '"' + (String(index) === String(selectedCompany) ? ' selected' : '') + '>' + esc(name) + '</option>').join('');
@@ -98,12 +153,12 @@ function employeesPage() {
           '</div><div class="muted">' + esc(employee.role) + ' · ' + esc(companyName(employee)) +
           '</div><div class="muted">' + statusLabels[status] + '</div></div></div><button class="btn" data-employee="' + esc(employee.id) + '">' +
           reviewActionLabel(employee.id) + '</button></div>';
-      }).join('') || '<p class="empty">Tidak ada karyawan yang cocok.</p>';
+      }).join('') || emptyState(query ? 'Tidak ada karyawan yang cocok.' : 'Belum ada karyawan di perusahaan yang dipilih.', 'employees');
     wireCommon();
   }
 
   $('#search').oninput = list;
-  $('#employee-form').onsubmit = event => {
+  $('#employee-form').onsubmit = async event => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const fields = Object.fromEntries(['name', 'department', 'role'].map(key => [key, form.get(key).trim()]));
@@ -115,7 +170,7 @@ function employeesPage() {
     employees.push({ id: crypto.randomUUID(), ...fields, company });
     const previousFilter = state.companyFilter;
     if (previousFilter !== '') state.companyFilter = String(company);
-    if (save()) render();
+    if (await save()) render();
     else { state.companyFilter = previousFilter; employees.pop(); }
   };
   list();
@@ -142,7 +197,7 @@ function reviewQueue() {
         '</div><div class="muted">' + esc(companyName(employee)) + '</div><div class="muted">' +
         statusLabels[employeeStatus(employee.id)] + '</div></div><button class="btn" data-employee="' +
         esc(employee.id) + '">' + reviewActionLabel(employee.id) + '</button></div>')
-      .join('') || '<p class="empty">Tidak ada penilaian dalam pilihan ini.</p>';
+      .join('') || emptyState('Tidak ada penilaian dalam pilihan ini.');
     wireCommon();
   }
   $('#review-filter').onchange = showList;
@@ -241,8 +296,9 @@ function setNote(field, code, value) {
   save();
 }
 
-function applyAction(action, reason) {
-  if (record()) return;
+let actionPending = false;
+async function applyAction(action, reason) {
+  if (record() || actionPending) return;
   const key = currentKey();
   const previous = state.workflows[key];
   const now = new Date().toISOString();
@@ -264,6 +320,7 @@ function applyAction(action, reason) {
     } else $('#workflow-error').textContent = outcome.error;
     return;
   }
+  actionPending = true;
   const oldPage = state.page;
   state.workflows[key] = outcome.workflow;
   if (action === 'publish') {
@@ -272,7 +329,9 @@ function applyAction(action, reason) {
     });
   }
   state.page = action === 'return' ? 'assessment' : 'summary';
-  if (save()) render();
+  const committed = await save();
+  actionPending = false;
+  if (committed) render();
   else {
     state.page = oldPage;
     if (previous) state.workflows[key] = previous;
@@ -456,7 +515,7 @@ function reportRecords(report) {
   return '<section class="glass span4"><h2 class="section">Hasil penilaian final</h2>' +
     (rows ? '<div class="report-table"><table><thead><tr><th scope="col">Karyawan</th><th scope="col">Periode</th>' +
       '<th scope="col">Nilai</th><th scope="col" class="print-hide">Detail</th></tr></thead><tbody>' + rows +
-      '</tbody></table></div>' : '<p class="empty">Belum ada hasil final dalam rentang ini.</p>') + '</section>';
+      '</tbody></table></div>' : emptyState('Belum ada hasil final dalam rentang ini.', 'reports')) + '</section>';
 }
 
 function coachingRows(team) {
@@ -503,7 +562,7 @@ function reviewCoaching(finalized) {
 
 function bindCoaching(finalized) {
   const create = $('#new-coaching');
-  if (create && finalized) create.onsubmit = event => {
+  if (create && finalized) create.onsubmit = async event => {
     event.preventDefault();
     const data = new FormData(create);
     const action = data.get('action').trim();
@@ -516,11 +575,11 @@ function bindCoaching(finalized) {
       id: crypto.randomUUID(), employee: finalized.employee, period: finalized.period,
       action, dueDate, createdAt: new Date().toISOString()
     });
-    if (save()) render();
+    if (await save()) render();
     else state.followUps.pop();
   };
   document.querySelectorAll('[data-finish-coaching]').forEach(form => {
-    form.onsubmit = event => {
+    form.onsubmit = async event => {
       event.preventDefault();
       const outcome = new FormData(form).get('outcome').trim();
       if (!outcome) {
@@ -531,7 +590,7 @@ function bindCoaching(finalized) {
       if (index === -1) return;
       const previous = state.followUps[index];
       state.followUps[index] = { ...previous, outcome, completedAt: new Date().toISOString() };
-      if (save()) render();
+      if (await save()) render();
       else state.followUps[index] = previous;
     };
   });
@@ -543,8 +602,8 @@ function bindBackup() {
   const restore = $('#restore-backup');
   let pending;
   let read = 0;
-  $('#save-backup').onclick = () => {
-    if (!save()) return;
+  $('#save-backup').onclick = async () => {
+    if (!await save()) return;
     const date = new Date();
     downloadFile(createBackup(state, date), 'application/json', 'cadangan-penilaian-' + dateKey(date) + '.json');
     status.textContent = 'Unduhan cadangan dimulai. Simpan file tersebut di tempat yang kamu kelola.';
@@ -573,13 +632,13 @@ function bindBackup() {
       if (request === read) status.textContent = error.message;
     }
   };
-  restore.onclick = () => {
+  restore.onclick = async () => {
     if (!pending || !confirm('Pulihkan cadangan dan ganti seluruh data penilaian di browser ini?')) return;
     const next = {
       ...state, ...pending, selected: '', companyFilter: '', reportEmployee: '',
       page: 'profile', aspect: 0, period: monthKey(new Date())
     };
-    if (!save(next)) return;
+    if (!await save(next)) return;
     // Update the live list in place because other screens hold this reference.
     employees.length = 0;
     for (const employee of next.employees) employees.push(employee);
@@ -595,22 +654,25 @@ function profile() {
   shell(head('Pengaturan', 'Ruang kerja pribadi') +
     '<form class="glass local-form" id="companies-form"><h2 class="section">Nama perusahaan</h2>' +
     companyFields + '<button class="btn lime" type="submit">Simpan nama</button><p id="company-status" role="status"></p></form>' +
-    '<div class="glass"><h2 class="section">Data penilaian</h2><p class="summary">Draf dan hasil tersimpan di profil browser ini. Data tidak ikut pindah ke perangkat lain dan terhapus jika penyimpanan situs dibersihkan.</p>' +
+    '<div class="glass"><h2 class="section">Data penilaian</h2><p class="summary">' + (cloud ? 'Data tersimpan di Supabase untuk akun ini.' : 'Draf dan hasil tersimpan di profil browser ini.') + '</p>' +
     '<div class="row between"><span>' + state.records.length + ' penilaian final</span><button class="btn light" id="download">Ekspor semua hasil CSV</button></div></div>' +
     '<section class="glass workflow-panel"><h2 class="section">Cadangan dan pemulihan</h2>' +
     '<p class="summary">Cadangan JSON berisi data karyawan dan penilaian. Simpan di perangkat atau folder pribadi.</p>' +
     '<button class="btn lime" id="save-backup">Unduh cadangan JSON</button>' +
     '<label class="local-field">Pilih cadangan <input class="field" type="file" id="backup-file" accept=".json,application/json"></label>' +
-    '<p class="muted">Pemulihan mengganti seluruh data lokal. Unduh cadangan data saat ini jika ingin menyimpannya.</p>' +
+    '<p class="muted">Pemulihan mengganti seluruh isi ruang kerja ini. Unduh cadangan data saat ini jika ingin menyimpannya.</p>' +
     '<button class="btn light" id="restore-backup" disabled>Pulihkan data</button><p id="backup-status" role="status"></p></section>' +
+    (cloud ? '<section class="glass workflow-panel"><h2 class="section">Akun Supabase</h2><button class="btn light" id="cloud-logout">Keluar</button></section>' : '') +
     '<section class="glass workflow-panel" id="offline-panel"><h2 class="section">Pasang aplikasi</h2>' +
     '<p class="summary" role="status" data-offline-status></p>' +
+    (cloud ? '<p class="muted">Membuka dan menyimpan data Supabase membutuhkan internet.</p>' : '') +
     '<button class="btn lime" data-install-app hidden>Pasang aplikasi</button>' +
     '<p class="muted" data-install-help hidden>Gunakan menu browser untuk memasang aplikasi. Di iPhone, buka menu Bagikan lalu pilih Tambah ke Layar Utama.</p></section>');
   $('#download').onclick = () => exportCsv();
   bindBackup();
+  if (cloud) $('#cloud-logout').onclick = async () => { await saving; await logout(); };
   bindOfflinePanel($('#offline-panel'));
-  $('#companies-form').onsubmit = event => {
+  $('#companies-form').onsubmit = async event => {
     event.preventDefault();
     const names = new FormData(event.currentTarget).getAll('company').map(value => value.trim());
     if (names.some(name => !name) || new Set(names.map(name => name.toLowerCase())).size !== names.length) {
@@ -619,13 +681,13 @@ function profile() {
     }
     const original = state.companies;
     state.companies = names;
-    if (save()) $('#company-status').textContent = 'Nama perusahaan tersimpan.';
+    if (await save()) $('#company-status').textContent = 'Nama perusahaan tersimpan.';
     else state.companies = original;
   };
 }
 function wireCommon() {
   document.querySelectorAll('[data-goto]').forEach(button => {
-    button.onclick = () => { state.page = button.dataset.goto; save(); render(); };
+    button.onclick = () => navigate(button.dataset.goto);
   });
   document.querySelectorAll('[data-employee]').forEach(button => {
     button.onclick = () => {
@@ -650,3 +712,5 @@ function render() {
 }
 
 render();
+
+}

@@ -11,7 +11,7 @@ for (const ref of refs) {
   const contents = await readFile(new URL('../dist/' + ref, import.meta.url), 'utf8')
   assert(contents.length, 'Empty deployment asset: ' + ref)
   if (ref.endsWith('.css')) assert.doesNotMatch(contents, /url\(["']?https?:\/\//)
-  if (ref.endsWith('.js')) assert.doesNotMatch(contents, /(?:sb_secret_|supabase\.co)/)
+  if (ref.endsWith('.js')) assert.doesNotMatch(contents, /sb_secret_/)
 }
 assert.match(html, /Content-Security-Policy/)
 assert.match(html, /connect-src &#39;self&#39;/)

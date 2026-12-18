@@ -1,6 +1,6 @@
 {
-  "name": "Monthly Employee Review",
-  "short_name": "Penilaian",
+  "name": "Ruang Kinerja",
+  "short_name": "Kinerja",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
