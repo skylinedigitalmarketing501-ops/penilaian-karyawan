@@ -76,7 +76,7 @@ function nav() {
 }
 
 function shell(body) {
-  $('#root').innerHTML = '<div class="app"><aside class="sidebar"><div class="brand">' + brand() +
+  $('#root').innerHTML = '<div class="app" data-screen="' + topLevelPage(state.page) + '"><aside class="sidebar"><div class="brand">' + brand() +
     '</div><nav aria-label="Navigasi utama">' + nav() + '</nav></aside><main class="main" id="main-content">' +
     '<header class="top"><div class="brand">' + brand() + '</div><span class="connection" id="connection" role="status"></span></header>' +
     body + '</main><nav class="bottom" aria-label="Navigasi seluler">' + nav() + '</nav></div>';
@@ -96,6 +96,7 @@ function dashboard() {
     head('Beranda', 'Penilaian kinerja bulanan') +
     '<button class="btn accent" data-goto="review">' + icon('review') + 'Buka penilaian</button></div>' +
     '<div class="hero-mark" aria-hidden="true">' + icon('review') + '</div></section>' +
+    '<h2 class="section home-section-title">Ruang kerja</h2>' +
     '<div class="home-menu">' + sections.slice(1).map(([page, label, description]) =>
     '<button class="destination glass home-' + page + '" data-goto="' + page + '"><span class="destination-icon">' + icon(page) +
     '</span><span class="destination-copy"><strong>' + label + '</strong><span>' + description +
@@ -137,12 +138,12 @@ function bindScope() {
 
 function employeesPage() {
   shell(head('Karyawan', 'Daftar karyawan per perusahaan') + scopeFields() +
-    '<form class="glass local-form" id="employee-form"><h2 class="section">Tambah karyawan</h2>' +
+    '<details class="glass employee-add"><summary>Tambah karyawan</summary><form class="local-form" id="employee-form">' +
     '<label>Nama <input class="field" name="name" required maxlength="160"></label>' +
     '<label>Perusahaan <select class="field" name="company">' + companyOptions(state.companyFilter) + '</select></label>' +
     '<label>Departemen <input class="field" name="department" required maxlength="160"></label>' +
     '<label>Jabatan <input class="field" name="role" required maxlength="160"></label>' +
-    '<button class="btn lime" type="submit">Tambah</button></form>' +
+    '<button class="btn lime" type="submit">Tambah</button></form></details>' +
     '<div class="glass"><input class="field" id="search" placeholder="Cari nama, perusahaan atau departemen" aria-label="Cari karyawan"><div id="employee-list"></div></div>');
   bindScope();
   function list() {
@@ -154,7 +155,8 @@ function employeesPage() {
         return '<div class="item"><div class="employee"><div class="avatar">' + esc(employee.name[0]) +
           '</div><div><div class="name">' + esc(employee.name) + (employee.sample ? ' (contoh lama)' : '') +
           '</div><div class="muted">' + esc(employee.role) + ' · ' + esc(companyName(employee)) +
-          '</div><div class="muted">' + statusLabels[status] + '</div></div></div><div class="actions employee-actions"><button class="btn light" data-employee-profile="' +
+          '</div><span class="pill status-chip" data-status="' + status + '">' + statusLabels[status] +
+          '</span></div></div><div class="actions employee-actions"><button class="btn light" data-employee-profile="' +
           esc(employee.id) + '">Profil karyawan</button><button class="btn" data-employee="' + esc(employee.id) + '">' +
           reviewActionLabel(employee.id) + '</button></div></div>';
       }).join('') || emptyState(query ? 'Tidak ada karyawan yang cocok.' : 'Belum ada karyawan di perusahaan yang dipilih.', 'employees');
@@ -198,8 +200,8 @@ function reviewQueue() {
     $('#review-list').innerHTML = visibleEmployees()
       .filter(employee => !filter || employeeStatus(employee.id) === filter)
       .map(employee => '<div class="item"><div><div class="name">' + esc(employee.name) +
-        '</div><div class="muted">' + esc(companyName(employee)) + '</div><div class="muted">' +
-        statusLabels[employeeStatus(employee.id)] + '</div></div><button class="btn" data-employee="' +
+        '</div><div class="muted">' + esc(companyName(employee)) + '</div><span class="pill status-chip" data-status="' +
+        employeeStatus(employee.id) + '">' + statusLabels[employeeStatus(employee.id)] + '</span></div><button class="btn" data-employee="' +
         esc(employee.id) + '">' + reviewActionLabel(employee.id) + '</button></div>')
       .join('') || emptyState('Tidak ada penilaian dalam pilihan ini.');
     wireCommon();
@@ -225,10 +227,14 @@ function reviewForm() {
     '</span><button class="btn light" data-goto="review">Daftar penilaian</button></div>' +
     '<label class="local-field">Periode <input class="field" id="period" type="month" value="' +
     esc(state.period) + '"></label>' + (status === 'returned' ? '<p class="notice">Alasan revisi: ' + esc(reason) + '</p>' : '') +
-    '</div><h2 class="section">' + esc(aspect.name) + ' · ' + (state.aspect + 1) + '/' + aspects.length + '</h2>' +
+    '</div><h2 class="section" id="aspect-title" tabindex="-1">' + esc(aspect.name) + ' · ' + (state.aspect + 1) + '/' + aspects.length + '</h2>' +
     '<div class="glass"><div class="row between"><span class="muted">' + done + '/' + indicators.length +
     ' indikator terisi</span><span class="muted">' + aspect.weight + '% bobot</span></div>' +
-    '<div class="bar"><div class="fill" style="width:' + (done / indicators.length * 100) + '%"></div></div>' +
+    '<div class="bar" role="progressbar" aria-label="Indikator terisi" aria-valuemin="0" aria-valuemax="' + indicators.length +
+    '" aria-valuenow="' + done + '"><div class="fill" style="width:' + (done / indicators.length * 100) + '%"></div></div>' +
+    '<nav class="aspect-tabs" aria-label="Aspek penilaian">' + aspects.map((item, i) =>
+      '<button type="button" data-aspect="' + i + '" aria-label="' + esc(item.name) + '"' +
+      (i === state.aspect ? ' aria-current="step"' : '') + '>' + (i + 1) + '</button>').join('') + '</nav>' +
     items.map(item => indicatorForm(item, scores[item.code], notes)).join('') +
     '<div class="row between"><button class="btn light" id="prev"' + (state.aspect === 0 ? ' disabled' : '') + '>Sebelumnya</button>' +
     '<button class="btn" id="next"' + (state.aspect === aspects.length - 1 ? ' disabled' : '') + '>Berikutnya</button></div></div>' +
@@ -240,6 +246,9 @@ function reviewForm() {
   $('#period').onchange = event => changePeriod(event.target.value);
   $('#prev').onclick = () => moveAspect(-1);
   $('#next').onclick = () => moveAspect(1);
+  document.querySelectorAll('[data-aspect]').forEach(button => {
+    button.onclick = () => moveAspect(Number(button.dataset.aspect) - state.aspect);
+  });
   document.querySelectorAll('[data-score]').forEach(button => {
     button.onclick = () => updateAnswer(button.dataset.score, Number(button.dataset.value));
   });
@@ -280,6 +289,7 @@ function moveAspect(direction) {
   state.aspect = Math.max(0, Math.min(aspects.length - 1, state.aspect + direction));
   save();
   render();
+  $('#aspect-title').focus();
 }
 
 function updateAnswer(code, value) {
@@ -510,9 +520,10 @@ function reportPage() {
     '<section class="glass row local-filters report-filters"><label>Karyawan <select class="field" id="report-employee">' +
     '<option value="">Semua karyawan</option>' + team.map(employee => '<option value="' + esc(employee.id) +
       '"' + (employee === person ? ' selected' : '') + '>' + esc(employee.name) + ' · ' + esc(companyName(employee)) + '</option>').join('') +
-    '</select></label><label>Rentang tren <select class="field" id="report-range">' +
-    [3, 6, 12].map(length => '<option value="' + length + '"' + (length === range ? ' selected' : '') +
-      '>' + length + ' bulan</option>').join('') + '</select></label></section>' +
+    '</select></label><fieldset class="range-picker"><legend>Rentang tren</legend><div class="range-options">' +
+    [3, 6, 12].map(length => '<label><input type="radio" name="report-range" value="' + length +
+      '"' + (length === range ? ' checked' : '') + '><span>' + length + ' bulan</span></label>').join('') +
+    '</div></fieldset></section>' +
     '<div class="grid report-grid"><div class="glass"><div class="muted">Rata-rata bulan akhir</div><div class="stat">' +
     format(report.current.average) + '</div></div><div class="glass"><div class="muted">Perubahan dari bulan sebelumnya</div><div class="stat">' +
     (report.change > 0 ? '+' : '') + format(report.change) + '</div></div>' +
@@ -522,7 +533,15 @@ function reportPage() {
     trendPanel(report, range) + reportRecords(report) + coachingPanel(followUps) + '</div>');
   bindScope();
   $('#report-employee').onchange = event => { state.reportEmployee = event.target.value; save(); reportPage(); };
-  $('#report-range').onchange = event => { state.reportRange = Number(event.target.value); save(); reportPage(); };
+  document.querySelectorAll('[name="report-range"]').forEach(input => {
+    input.onchange = event => {
+      const value = event.target.value;
+      state.reportRange = Number(value);
+      save();
+      reportPage();
+      $('[name="report-range"][value="' + value + '"]').focus({ preventScroll: true });
+    };
+  });
   $('#print-report').onclick = () => window.print();
   $('#export-report').onclick = async event => {
     const button = event.currentTarget;
@@ -726,7 +745,11 @@ function profile() {
     '<label class="local-field">Pilih cadangan <input class="field" type="file" id="backup-file" accept=".json,application/json"></label>' +
     '<p class="muted">Pemulihan mengganti seluruh isi ruang kerja ini. Unduh cadangan data saat ini jika ingin menyimpannya.</p>' +
     '<button class="btn light" id="restore-backup" disabled>Pulihkan data</button><p id="backup-status" role="status"></p></section>' +
-    (cloud ? '<section class="glass workflow-panel"><h2 class="section">Akun Supabase</h2><button class="btn light" id="cloud-logout">Keluar</button></section>' : '') +
+    (cloud ? '<section class="glass workflow-panel"><h2 class="section">Akun</h2><button class="btn light" id="cloud-logout">' +
+      icon('exit') + 'Keluar dari akun</button></section><dialog class="confirm-sheet" id="logout-dialog" aria-labelledby="logout-title">' +
+      '<form method="dialog"><h2 id="logout-title">Keluar dari akun?</h2><p>Data yang sudah tersimpan bisa dibuka kembali dengan email yang sama.</p>' +
+      '<div class="actions"><button class="btn light" value="cancel" autofocus>Batal</button>' +
+      '<button class="btn" id="confirm-logout" type="button">Keluar</button></div><p id="logout-status" role="status"></p></form></dialog>' : '') +
     '<section class="glass workflow-panel" id="offline-panel"><h2 class="section">Pasang aplikasi</h2>' +
     '<p class="summary" role="status" data-offline-status></p>' +
     (cloud ? '<p class="muted">Membuka dan menyimpan data Supabase membutuhkan internet.</p>' : '') +
@@ -734,7 +757,24 @@ function profile() {
     '<p class="muted" data-install-help hidden>Gunakan menu browser untuk memasang aplikasi. Di iPhone, buka menu Bagikan lalu pilih Tambah ke Layar Utama.</p></section>');
   $('#download').onclick = () => exportCsv();
   bindBackup();
-  if (cloud) $('#cloud-logout').onclick = async () => { await saving; await logout(); };
+  if (cloud) {
+    const dialog = $('#logout-dialog');
+    $('#cloud-logout').onclick = () => dialog.showModal();
+    $('#confirm-logout').onclick = async event => {
+      const button = event.currentTarget;
+      const status = $('#logout-status');
+      button.disabled = true;
+      status.textContent = 'Mengakhiri sesi…';
+      try {
+        await saving;
+        const { error } = await logout();
+        if (error) throw error;
+      } catch {
+        status.textContent = 'Gagal keluar. Coba lagi.';
+        button.disabled = false;
+      }
+    };
+  }
   bindOfflinePanel($('#offline-panel'));
   $('#companies-form').onsubmit = async event => {
     event.preventDefault();
