@@ -1,8 +1,9 @@
+import { createBackup, readBackup } from './lib/backup.js';
 import { buildReport, classifyFollowUp, followUpLabels, isCalendarDate } from './lib/reports.js';
 import aspects from './data/aspects.json';import indicators from './data/rubric.json';import{calculate,classify}from './lib/scoring.js';
 const $=s=>document.querySelector(s);
 import { reviewStatus, statusLabels, transitionReview } from './lib/review-workflow.js';
-import { loadLocalState, recentMonths, storageKey } from './lib/local-data.js';
+import { dateKey, loadLocalState, monthKey, recentMonths, storageKey } from './lib/local-data.js';
 let storedState = localStorage.getItem(storageKey);
 const state = loadLocalState(localStorage);
 const employees = state.employees;
@@ -10,14 +11,14 @@ const visibleEmployees = () => employees.filter(employee =>
   state.companyFilter === '' || employee.company === Number(state.companyFilter));
 const companyName = employee => state.companies[employee.company];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function save() {
+function save(value = state) {
   try {
     if (localStorage.getItem(storageKey) !== storedState) {
       alert('Data berubah di tab lain. Halaman akan dimuat ulang agar perubahan terbaru tidak tertimpa.');
       location.reload();
       return false;
     }
-    const next = JSON.stringify(state);
+    const next = JSON.stringify(value);
     localStorage.setItem(storageKey, next);
     storedState = next;
     return true;
@@ -362,7 +363,16 @@ function summaryActions(status) {
     '<textarea class="field" id="revision-reason" required maxlength="2000"></textarea></label>' +
     '<button class="btn light" type="submit">Kembalikan untuk revisi</button></form>';
 }
-function exportCsv(records = state.records){const header=['ID','Nama','Perusahaan','Periode','Nilai','Grade','Evaluasi',...indicators.map(i=>i.code)];const rows=records.map(r=>{const e=employees.find(e=>e.id===r.employee);return[r.employee,e?.name||'',e?companyName(e):'',r.period,r.total.toFixed(2),classify(r.total)[0],r.evaluation,...indicators.map(i=>r.scores[i.code]??'')]});const cell=v=>{const value=String(v??'');const safe=/^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(value)?"'"+value:value;return '"'+safe.replaceAll('"','""')+'"';};const csv='\uFEFF'+[header,...rows].map(r=>r.map(cell).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='penilaian-karyawan.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function exportCsv(records = state.records){const header=['ID','Nama','Perusahaan','Periode','Nilai','Grade','Evaluasi',...indicators.map(i=>i.code)];const rows=records.map(r=>{const e=employees.find(e=>e.id===r.employee);return[r.employee,e?.name||'',e?companyName(e):'',r.period,r.total.toFixed(2),classify(r.total)[0],r.evaluation,...indicators.map(i=>r.scores[i.code]??'')]});const cell=v=>{const value=String(v??'');const safe=/^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(value)?"'"+value:value;return '"'+safe.replaceAll('"','""')+'"';};const csv='\uFEFF'+[header,...rows].map(r=>r.map(cell).join(',')).join('\r\n');downloadFile(csv,'text/csv;charset=utf-8','penilaian-karyawan.csv')}
+function downloadFile(content, type, filename) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function reportPage() {
   const team = visibleEmployees();
   if (!team.some(employee => employee.id === state.reportEmployee)) state.reportEmployee = '';
@@ -526,6 +536,58 @@ function bindCoaching(finalized) {
   });
 }
 
+function bindBackup() {
+  const status = $('#backup-status');
+  const upload = $('#backup-file');
+  const restore = $('#restore-backup');
+  let pending;
+  let read = 0;
+  $('#save-backup').onclick = () => {
+    if (!save()) return;
+    const date = new Date();
+    downloadFile(createBackup(state, date), 'application/json', 'cadangan-penilaian-' + dateKey(date) + '.json');
+    status.textContent = 'Unduhan cadangan dimulai. Simpan file tersebut di tempat yang kamu kelola.';
+  };
+  upload.onchange = async () => {
+    const request = ++read;
+    pending = undefined;
+    restore.disabled = true;
+    status.textContent = '';
+    const file = upload.files[0];
+    if (!file) return;
+    if (file.size > 12 * 1024 * 1024) {
+      status.textContent = 'File cadangan melebihi 12 MB.';
+      return;
+    }
+    try {
+      const backup = readBackup(await file.text());
+      if (request !== read) return;
+      pending = backup.data;
+      const date = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
+        .format(new Date(backup.createdAt));
+      status.textContent = 'Cadangan ' + date + ' berisi ' + pending.employees.length + ' karyawan, ' +
+        pending.records.length + ' hasil final, dan ' + pending.followUps.length + ' tindak lanjut.';
+      restore.disabled = false;
+    } catch (error) {
+      if (request === read) status.textContent = error.message;
+    }
+  };
+  restore.onclick = () => {
+    if (!pending || !confirm('Pulihkan cadangan dan ganti seluruh data penilaian di browser ini?')) return;
+    const next = {
+      ...state, ...pending, selected: '', companyFilter: '', reportEmployee: '',
+      page: 'profile', aspect: 0, period: monthKey(new Date())
+    };
+    if (!save(next)) return;
+    // Update the live list in place because other screens hold this reference.
+    employees.length = 0;
+    for (const employee of next.employees) employees.push(employee);
+    Object.assign(state, next, { employees });
+    render();
+    $('#backup-status').textContent = 'Data berhasil dipulihkan.';
+  };
+}
+
 function profile() {
   const companyFields = state.companies.map((name, index) =>
     '<label>Perusahaan ' + (index + 1) + '<input class="field" name="company" value="' + esc(name) + '" required maxlength="160"></label>').join('');
@@ -533,8 +595,15 @@ function profile() {
     '<form class="glass local-form" id="companies-form"><h2 class="section">Nama perusahaan</h2>' +
     companyFields + '<button class="btn lime" type="submit">Simpan nama</button><p id="company-status" role="status"></p></form>' +
     '<div class="glass"><h2 class="section">Data penilaian</h2><p class="summary">Draf dan hasil tersimpan di profil browser ini. Data tidak ikut pindah ke perangkat lain dan terhapus jika penyimpanan situs dibersihkan.</p>' +
-    '<div class="row between"><span>' + state.records.length + ' penilaian final</span><button class="btn light" id="download">Ekspor semua hasil CSV</button></div></div>');
+    '<div class="row between"><span>' + state.records.length + ' penilaian final</span><button class="btn light" id="download">Ekspor semua hasil CSV</button></div></div>' +
+    '<section class="glass workflow-panel"><h2 class="section">Cadangan dan pemulihan</h2>' +
+    '<p class="summary">Cadangan JSON berisi data karyawan dan penilaian. Simpan di perangkat atau folder pribadi.</p>' +
+    '<button class="btn lime" id="save-backup">Unduh cadangan JSON</button>' +
+    '<label class="local-field">Pilih cadangan <input class="field" type="file" id="backup-file" accept=".json,application/json"></label>' +
+    '<p class="muted">Pemulihan mengganti seluruh data lokal. Unduh cadangan data saat ini jika ingin menyimpannya.</p>' +
+    '<button class="btn light" id="restore-backup" disabled>Pulihkan data</button><p id="backup-status" role="status"></p></section>');
   $('#download').onclick = () => exportCsv();
+  bindBackup();
   $('#companies-form').onsubmit = event => {
     event.preventDefault();
     const names = new FormData(event.currentTarget).getAll('company').map(value => value.trim());
