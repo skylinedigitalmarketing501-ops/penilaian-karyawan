@@ -13,6 +13,7 @@
     "vite": "^6.3.5"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.120.1"
+    "@supabase/supabase-js": "^2.120.1",
+    "write-excel-file": "^4.1.18"
   }
 }

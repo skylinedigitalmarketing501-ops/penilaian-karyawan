@@ -1,3 +1,4 @@
+import { buildReport, classifyFollowUp, followUpLabels, isCalendarDate } from './lib/reports.js';
 import aspects from './data/aspects.json';import indicators from './data/rubric.json';import{calculate,classify}from './lib/scoring.js';
 const $=s=>document.querySelector(s);
 import { reviewStatus, statusLabels, transitionReview } from './lib/review-workflow.js';
@@ -37,11 +38,19 @@ function employeeStatus(id) {
 }
 const result=(scores)=>calculate(scores,aspects,indicators);
 const format=n=>n==null?'—':n.toFixed(1);
-function nav(){return [['dashboard','⌂','Home'],['review','☷','Review'],['employees','♙','Karyawan'],['profile','◎','Profil']].map(([page,ico,label])=>'<button class="navlink '+(page===state.page?'active':'')+'" data-page="'+page+'"><span class="icon">'+ico+'</span>'+label+'</button>').join('')}
+function nav(){return [['dashboard','⌂','Home'],['review','☷','Review'],['employees','♙','Karyawan'],['reports','▥','Laporan'],['profile','◎','Profil']].map(([page,ico,label])=>'<button class="navlink '+(page===state.page?'active':'')+'" data-page="'+page+'"><span class="icon">'+ico+'</span>'+label+'</button>').join('')}
 function shell(body){$('#root').innerHTML='<div class="app"><aside class="sidebar"><div class="logo">Monthly<strong>Review.</strong></div>'+nav()+'<div class="muted" style="margin-top:auto;color:#b7c7b6">Data di perangkat ini</div></aside><main class="main"><div class="top"><div class="muted">MONTHLY EMPLOYEE REVIEW</div><span class="tag">MODE LOKAL</span></div><div class="notice">Data tersimpan di profil browser ini.</div>'+body+'</main><div class="bottom">'+nav()+'</div></div>';bindNav()}
 function bindNav(){document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{state.page=b.dataset.page;save();render()})}
 function head(title,desc){return '<div class="muted">'+desc+'</div><h1 class="title">'+title+'</h1>'}
-function dashboard(){const team=visibleEmployees();const summaries=team.map(e=>({e,r:record(e.id)}));const completed=summaries.filter(x=>x.r).length;const average=summaries.filter(x=>x.r).reduce((s,x)=>s+x.r.total,0)/(completed||1);const teamIds=new Set(team.map(e=>e.id));const trend=recentMonths(state.period).map(p=>{const rs=state.records.filter(r=>r.period===p&&teamIds.has(r.employee));return {label:p.slice(5),value:rs.length?rs.reduce((s,r)=>s+r.total,0)/rs.length:0,has:!!rs.length}});shell(head('Dashboard','Penilaian kinerja bulanan')+scopeFields()+'<div class="grid"><div class="glass hero span2"><div><div class="muted">Penilaian '+periodLabel(state.period)+'</div><div class="big">'+completed+' / '+team.length+'</div><div class="muted">Penilaian final</div><div class="bar"><div class="fill" style="width:'+(completed/(team.length||1)*100)+'%"></div></div></div><div style="font-size:42px">✦</div></div><div class="glass"><div class="muted">Rata-rata</div><div class="stat">'+(completed?format(average):'—')+'</div><div class="muted">Dari nilai final</div></div><div class="glass"><div class="muted">Belum final</div><div class="stat">'+(team.length-completed)+'</div><div class="muted">Periode aktif</div></div><div class="glass dark span2"><div class="muted" style="color:#aeef92">PERFORMANCE INSIGHT</div><h2 style="font-size:18px;line-height:1.45">Nilai karyawan untuk periode ini.</h2><button class="btn lime" data-goto="review">Buka penilaian →</button></div><div class="glass span2"><div class="row between"><b>Tren rata-rata</b><span class="muted">6 bulan</span></div><div class="track">'+trend.map(t=>'<div class="column"><i style="height:'+(t.has?t.value:3)+'%;background:'+(t.has?'#5ed21c':'#d6ded4')+'"></i>'+t.label+'</div>').join('')+'</div></div><div class="glass span4"><div class="row between"><b>Daftar karyawan</b><button class="btn light" data-goto="employees">Lihat semua</button></div>'+summaries.slice(0,5).map(({e,r})=>'<div class="item"><div class="employee"><div class="avatar">'+esc(e.name[0])+'</div><div><div class="name">'+esc(e.name)+'</div><div class="muted">'+esc(e.role)+'</div></div></div><div class="row"><div class="score">'+(r?format(r.total):statusLabels[employeeStatus(e.id)])+'</div><button class="btn light" data-employee="'+esc(e.id)+'">'+(r?'Lihat hasil':reviewActionLabel(e.id))+'</button></div></div>').join('')+(team.length?'':'<p class="empty">Belum ada karyawan dalam pilihan ini.</p>')+'</div></div>');wireCommon();bindScope()}
+function dashboard(){const team=visibleEmployees();const summaries=team.map(e=>({e,r:record(e.id)}));const completed=summaries.filter(x=>x.r).length;const average=summaries.filter(x=>x.r).reduce((s,x)=>s+x.r.total,0)/(completed||1);const teamIds=new Set(team.map(e=>e.id));const attention=coachingRows(team).filter(row=>['dueSoon','overdue'].includes(row.kind));const trend=recentMonths(state.period).map(p=>{const rs=state.records.filter(r=>r.period===p&&teamIds.has(r.employee));return {label:p.slice(5),value:rs.length?rs.reduce((s,r)=>s+r.total,0)/rs.length:0,has:!!rs.length}});shell(head('Dashboard','Penilaian kinerja bulanan')+scopeFields()+(attention.length?'<div class="glass row between local-filters"><div role="status">'+attention.length+' tindak lanjut jatuh tempo dalam 7 hari atau sudah terlambat.</div><button class="btn light" id="dashboard-coaching">Lihat tindak lanjut</button></div>':'')+'<div class="grid"><div class="glass hero span2"><div><div class="muted">Penilaian '+periodLabel(state.period)+'</div><div class="big">'+completed+' / '+team.length+'</div><div class="muted">Penilaian final</div><div class="bar"><div class="fill" style="width:'+(completed/(team.length||1)*100)+'%"></div></div></div><div style="font-size:42px">✦</div></div><div class="glass"><div class="muted">Rata-rata</div><div class="stat">'+(completed?format(average):'—')+'</div><div class="muted">Dari nilai final</div></div><div class="glass"><div class="muted">Belum final</div><div class="stat">'+(team.length-completed)+'</div><div class="muted">Periode aktif</div></div><div class="glass dark span2"><div class="muted" style="color:#aeef92">PERFORMANCE INSIGHT</div><h2 style="font-size:18px;line-height:1.45">Nilai karyawan untuk periode ini.</h2><button class="btn lime" data-goto="review">Buka penilaian →</button></div><div class="glass span2"><div class="row between"><b>Tren rata-rata</b><span class="muted">6 bulan</span></div><div class="track">'+trend.map(t=>'<div class="column"><i style="height:'+(t.has?t.value:3)+'%;background:'+(t.has?'#5ed21c':'#d6ded4')+'"></i>'+t.label+'</div>').join('')+'</div></div><div class="glass span4"><div class="row between"><b>Daftar karyawan</b><button class="btn light" data-goto="employees">Lihat semua</button></div>'+summaries.slice(0,5).map(({e,r})=>'<div class="item"><div class="employee"><div class="avatar">'+esc(e.name[0])+'</div><div><div class="name">'+esc(e.name)+'</div><div class="muted">'+esc(e.role)+'</div></div></div><div class="row"><div class="score">'+(r?format(r.total):statusLabels[employeeStatus(e.id)])+'</div><button class="btn light" data-employee="'+esc(e.id)+'">'+(r?'Lihat hasil':reviewActionLabel(e.id))+'</button></div></div>').join('')+(team.length?'':'<p class="empty">Belum ada karyawan dalam pilihan ini.</p>')+'</div></div>');wireCommon();bindScope();
+  if (attention.length) $('#dashboard-coaching').onclick = () => {
+    state.reportEmployee = '';
+    state.page = 'reports';
+    save();
+    render();
+    $('#coaching-section').scrollIntoView({ block: 'start' });
+  };
+}
 function companyOptions(selectedCompany) {
   return state.companies.map((name, index) =>
     '<option value="' + index + '"' + (String(index) === String(selectedCompany) ? ' selected' : '') + '>' + esc(name) + '</option>').join('');
@@ -298,11 +307,19 @@ function summary() {
       indicators.filter(item => item.aspectCode === aspect.code).map(item => summaryAnswer(item, snapshot)).join('') +
       '</details>').join('') + '</div>' +
     '<div class="glass span4"><b>Evaluasi & target bulan depan</b><p class="summary">' +
-    esc(snapshot.evaluation || '—') + '</p></div>' + workflowHistory(workflow) +
+    esc(snapshot.evaluation || '—') + '</p></div>' + workflowHistory(workflow) + (finalized ? reviewCoaching(finalized) : '') +
     '<div class="glass span4">' + summaryActions(status) + '<p id="workflow-error" role="alert"></p></div></div>');
   if (finalized) {
     $('#print').onclick = () => window.print();
     $('#csv').onclick = () => exportCsv([finalized]);
+    $('#employee-trend').onclick = () => {
+      state.companyFilter = String(employee.company);
+      state.reportEmployee = employee.id;
+      state.page = 'reports';
+      save();
+      render();
+    };
+    bindCoaching(finalized);
   } else if (status === 'submitted') {
     $('#approve-review').onclick = () => applyAction('approve');
     $('#return-review').onsubmit = event => {
@@ -334,7 +351,7 @@ function workflowHistory(workflow) {
 function summaryActions(status) {
   const back = '<button class="btn light" data-goto="review">Daftar penilaian</button>';
   if (status === 'published') {
-    return '<div class="actions"><button class="btn" id="print">Cetak / PDF</button><button class="btn light" id="csv">Ekspor CSV</button>' + back + '</div>';
+    return '<div class="actions"><button class="btn" id="print">Cetak / PDF</button><button class="btn light" id="csv">Ekspor CSV</button><button class="btn light" id="employee-trend">Laporan karyawan</button>' + back + '</div>';
   }
   if (status === 'approved') {
     return '<p>Finalisasi akan mengunci nilai dan memasukkannya ke dashboard.</p><div class="actions">' +
@@ -346,6 +363,169 @@ function summaryActions(status) {
     '<button class="btn light" type="submit">Kembalikan untuk revisi</button></form>';
 }
 function exportCsv(records = state.records){const header=['ID','Nama','Perusahaan','Periode','Nilai','Grade','Evaluasi',...indicators.map(i=>i.code)];const rows=records.map(r=>{const e=employees.find(e=>e.id===r.employee);return[r.employee,e?.name||'',e?companyName(e):'',r.period,r.total.toFixed(2),classify(r.total)[0],r.evaluation,...indicators.map(i=>r.scores[i.code]??'')]});const cell=v=>{const value=String(v??'');const safe=/^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(value)?"'"+value:value;return '"'+safe.replaceAll('"','""')+'"';};const csv='\uFEFF'+[header,...rows].map(r=>r.map(cell).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='penilaian-karyawan.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function reportPage() {
+  const team = visibleEmployees();
+  if (!team.some(employee => employee.id === state.reportEmployee)) state.reportEmployee = '';
+  const person = team.find(employee => employee.id === state.reportEmployee);
+  const range = [3, 6, 12].includes(state.reportRange) ? state.reportRange : 6;
+  const report = buildReport(state.records, team, state.period, range, state.reportEmployee);
+  const followUps = coachingRows(person ? [person] : team);
+  const scope = [person?.name, state.companyFilter !== '' ? state.companies[Number(state.companyFilter)] : 'Semua perusahaan',
+    periodLabel(report.months[0].period) + ' – ' + periodLabel(state.period)].filter(Boolean).join(' · ');
+  shell(head('Laporan perkembangan', esc(scope)) + scopeFields() +
+    '<section class="glass row local-filters report-filters"><label>Karyawan <select class="field" id="report-employee">' +
+    '<option value="">Semua karyawan</option>' + team.map(employee => '<option value="' + esc(employee.id) +
+      '"' + (employee === person ? ' selected' : '') + '>' + esc(employee.name) + ' · ' + esc(companyName(employee)) + '</option>').join('') +
+    '</select></label><label>Rentang tren <select class="field" id="report-range">' +
+    [3, 6, 12].map(length => '<option value="' + length + '"' + (length === range ? ' selected' : '') +
+      '>' + length + ' bulan</option>').join('') + '</select></label></section>' +
+    '<div class="grid report-grid"><div class="glass"><div class="muted">Rata-rata bulan akhir</div><div class="stat">' +
+    format(report.current.average) + '</div></div><div class="glass"><div class="muted">Perubahan dari bulan sebelumnya</div><div class="stat">' +
+    (report.change > 0 ? '+' : '') + format(report.change) + '</div></div>' +
+    '<div class="glass"><div class="muted">Penilaian final bulan akhir</div><div class="stat">' + report.current.count + '</div></div>' +
+    '<div class="glass"><div class="muted">Tindak lanjut perlu perhatian</div><div class="stat">' +
+    followUps.filter(row => ['overdue', 'dueSoon'].includes(row.kind)).length + '</div></div>' +
+    trendPanel(report, range) + reportRecords(report) + coachingPanel(followUps) + '</div>');
+  bindScope();
+  $('#report-employee').onchange = event => { state.reportEmployee = event.target.value; save(); reportPage(); };
+  $('#report-range').onchange = event => { state.reportRange = Number(event.target.value); save(); reportPage(); };
+  $('#print-report').onclick = () => window.print();
+  $('#export-report').onclick = async event => {
+    const button = event.currentTarget;
+    const status = $('#report-export-status');
+    button.disabled = true;
+    status.textContent = 'Menyiapkan Excel…';
+    try {
+      const { exportReport } = await import('./lib/report-export.js');
+      await exportReport(report, state.companies, followUps, state.period);
+      status.textContent = 'Berkas Excel siap diunduh.';
+    } catch {
+      status.textContent = 'Ekspor Excel gagal. Coba lagi.';
+    } finally { button.disabled = false; }
+  };
+  $('#coaching-filter').onchange = event => {
+    const filter = event.target.value;
+    const entries = [...document.querySelectorAll('[data-coaching-kind]')];
+    for (const entry of entries) entry.hidden = filter !== '' && entry.dataset.coachingKind !== filter;
+    $('#coaching-empty').hidden = entries.some(entry => !entry.hidden);
+  };
+  document.querySelectorAll('[data-open-period]').forEach(button => {
+    button.onclick = () => {
+      state.period = button.dataset.openPeriod;
+      state.selected = button.dataset.openEmployee;
+      state.page = 'summary';
+      save();
+      render();
+    };
+  });
+  bindCoaching();
+  wireCommon();
+}
+
+function trendPanel(report, range) {
+  return '<section class="glass span4"><div class="row between"><h2 class="section">Tren ' + range +
+    ' bulan</h2><div class="actions"><button class="btn light" id="print-report">Cetak / PDF</button>' +
+    '<button class="btn lime" id="export-report">Ekspor Excel</button></div></div><p id="report-export-status" role="status"></p>' +
+    '<div class="track report-trend" aria-hidden="true">' + report.months.map(month => '<div class="column"><span>' +
+      (month.average == null ? '—' : Math.round(month.average)) + '</span><div class="report-bar"><i style="height:' +
+      (month.average ?? 0) + '%"></i></div>' + month.period.slice(5) + '</div>').join('') +
+    '</div><p class="muted">Rata-rata dihitung dari hasil final yang tersedia pada bulan masing-masing.</p>' +
+    '<details class="workflow-detail" open><summary>Angka per bulan</summary><table><thead><tr><th scope="col">Periode</th>' +
+    '<th scope="col">Final</th><th scope="col">Rata-rata</th></tr></thead><tbody>' + report.months.map(month =>
+      '<tr><th scope="row">' + periodLabel(month.period) + '</th><td>' + month.count + '</td><td>' +
+      format(month.average) + '</td></tr>').join('') + '</tbody></table></details></section>';
+}
+
+function reportRecords(report) {
+  const rows = report.rows.map(({ employee, record: result }) => '<tr><th scope="row">' + esc(employee.name) +
+    '<div class="muted">' + esc(companyName(employee)) + '</div></th><td>' + periodLabel(result.period) +
+    '</td><td>' + format(result.total) + '</td><td class="print-hide"><button class="btn light" data-open-employee="' +
+    esc(employee.id) + '" data-open-period="' + esc(result.period) + '" aria-label="Lihat hasil ' + esc(employee.name) + ' ' +
+    periodLabel(result.period) + '">Lihat</button></td></tr>').join('');
+  return '<section class="glass span4"><h2 class="section">Hasil penilaian final</h2>' +
+    (rows ? '<div class="report-table"><table><thead><tr><th scope="col">Karyawan</th><th scope="col">Periode</th>' +
+      '<th scope="col">Nilai</th><th scope="col" class="print-hide">Detail</th></tr></thead><tbody>' + rows +
+      '</tbody></table></div>' : '<p class="empty">Belum ada hasil final dalam rentang ini.</p>') + '</section>';
+}
+
+function coachingRows(team) {
+  const owner = new Map(team.map(employee => [employee.id, employee]));
+  const now = new Date();
+  return state.followUps.filter(item => owner.has(item.employee))
+    .map(item => {
+      const kind = classifyFollowUp(item, now);
+      return { employee: owner.get(item.employee), item, kind, status: followUpLabels[kind] };
+    })
+    .sort((a, b) => Number(a.kind === 'completed') - Number(b.kind === 'completed') ||
+      a.item.dueDate.localeCompare(b.item.dueDate));
+}
+
+function coachingPanel(followUps) {
+  return '<section class="glass span4" id="coaching-section"><div class="row between"><div><h2 class="section">Coaching & tindak lanjut</h2>' +
+    '<p class="muted">Tenggat dan hasil tindak lanjut dari semua periode.</p></div><label class="print-hide">Status <select class="field" id="coaching-filter">' +
+    '<option value="">Semua status</option>' + Object.entries(followUpLabels).map(([kind, status]) =>
+      '<option value="' + kind + '">' + status + '</option>').join('') + '</select></label></div>' +
+    followUps.map(row => '<div class="workflow-detail" data-coaching-kind="' + row.kind + '"><div class="muted">' +
+      esc(row.employee.name) + ' · ' + periodLabel(row.item.period) + '</div>' + coachingItem(row.item, row.kind) + '</div>').join('') +
+    '<p id="coaching-empty" class="empty"' + (followUps.length ? ' hidden' : '') + '>Belum ada tindak lanjut dalam pilihan ini.</p></section>';
+}
+
+function coachingItem(item, providedKind) {
+  const kind = providedKind ?? classifyFollowUp(item);
+  return '<p class="summary coaching-text">' + esc(item.action) + '</p><div class="row"><span class="pill coaching-' +
+    kind + '">' + followUpLabels[kind] + '</span><span class="muted">Tenggat ' + esc(item.dueDate) + '</span></div>' +
+    (kind === 'completed' ? '<p class="summary coaching-text"><b>Hasil</b> ' + esc(item.outcome) + '</p><p class="muted">Selesai ' +
+      new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(new Date(item.completedAt)) + '</p>' :
+      '<details class="workflow-detail print-hide"><summary>Catat penyelesaian</summary><form class="local-form" data-finish-coaching="' +
+      esc(item.id) + '"><label>Hasil tindak lanjut <textarea class="field" name="outcome" required maxlength="2000"></textarea></label>' +
+      '<button class="btn light" type="submit">Tandai selesai</button><p role="status"></p></form></details>');
+}
+
+function reviewCoaching(finalized) {
+  const items = state.followUps.filter(item => item.employee === finalized.employee && item.period === finalized.period);
+  return '<section class="glass span4"><h2 class="section">Coaching & tindak lanjut</h2>' +
+    items.map(item => '<div class="workflow-detail">' + coachingItem(item) + '</div>').join('') +
+    '<form class="local-form workflow-panel print-hide" id="new-coaching"><label>Target perbaikan <textarea class="field" name="action" required maxlength="2000"></textarea></label>' +
+    '<label>Tenggat <input class="field" name="dueDate" type="date" required></label>' +
+    '<button class="btn lime" type="submit">Tambah tindak lanjut</button><p role="status"></p></form></section>';
+}
+
+function bindCoaching(finalized) {
+  const create = $('#new-coaching');
+  if (create && finalized) create.onsubmit = event => {
+    event.preventDefault();
+    const data = new FormData(create);
+    const action = data.get('action').trim();
+    const dueDate = data.get('dueDate');
+    if (!action || !isCalendarDate(dueDate)) {
+      create.querySelector('[role=status]').textContent = 'Isi target dan tanggal tenggat yang valid.';
+      return;
+    }
+    state.followUps.push({
+      id: crypto.randomUUID(), employee: finalized.employee, period: finalized.period,
+      action, dueDate, createdAt: new Date().toISOString()
+    });
+    if (save()) render();
+    else state.followUps.pop();
+  };
+  document.querySelectorAll('[data-finish-coaching]').forEach(form => {
+    form.onsubmit = event => {
+      event.preventDefault();
+      const outcome = new FormData(form).get('outcome').trim();
+      if (!outcome) {
+        form.querySelector('[role=status]').textContent = 'Isi hasil tindak lanjut.';
+        return;
+      }
+      const index = state.followUps.findIndex(item => item.id === form.dataset.finishCoaching && !item.completedAt);
+      if (index === -1) return;
+      const previous = state.followUps[index];
+      state.followUps[index] = { ...previous, outcome, completedAt: new Date().toISOString() };
+      if (save()) render();
+      else state.followUps[index] = previous;
+    };
+  });
+}
+
 function profile() {
   const companyFields = state.companies.map((name, index) =>
     '<label>Perusahaan ' + (index + 1) + '<input class="field" name="company" value="' + esc(name) + '" required maxlength="160"></label>').join('');
@@ -390,6 +570,7 @@ function render() {
   else if (state.page === 'review') reviewQueue();
   else if (state.page === 'assessment') reviewForm();
   else if (state.page === 'summary') summary();
+  else if (state.page === 'reports') reportPage();
   else profile();
 }
 

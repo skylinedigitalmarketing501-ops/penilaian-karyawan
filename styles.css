@@ -31,3 +31,26 @@
 .score-options { gap: 7px; }
 .btn:disabled { opacity: .55; cursor: default; }
 #workflow-error:empty { display: none; }
+
+.report-trend { height: 165px; gap: 3px; }
+.report-trend .column { min-width: 0; font-variant-numeric: tabular-nums; }
+.report-bar { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.report-trend .report-bar i { width: 80%; max-width: 42px; }
+.report-table { overflow-x: auto; }
+.coaching-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.coaching-overdue { background: #ffdedb; color: #84261b; }
+.coaching-dueSoon { background: #fff0cb; color: #6f4d08; }
+[data-coaching-kind][hidden] { display: none; }
+#report-export-status:empty, [data-finish-coaching] [role=status]:empty, #new-coaching [role=status]:empty { display: none; }
+:focus-visible { outline-offset: 3px; }
+@media (max-width: 430px) {
+  .bottom .navlink { padding-inline: 5px; min-height: 44px; }
+  .report-table th, .report-table td { padding-inline: 5px; }
+}
+@media print {
+  .print-hide, .local-filters, #report-export-status { display: none !important; }
+  .report-grid { display: block; }
+  .report-grid .glass { margin-bottom: 12px; break-inside: auto; }
+  .report-grid tr { break-inside: avoid; }
+  .report-grid th, .report-grid td { color: #111411; }
+}

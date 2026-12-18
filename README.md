@@ -8,6 +8,12 @@ Pilih perusahaan dan bulan di menu **Review**. Isi draf, lalu ajukan untuk pemer
 
 Mode pribadi menggunakan tahapan status lokal. Pemeriksaan dan persetujuan dilakukan oleh pengguna yang sama dalam profil browser tersebut. Ringkasan menyimpan skor, bobot, catatan pendukung, alasan N/A, dan waktu perubahan status. Hasil final lama tetap bisa dibuka.
 
+## Laporan dan tindak lanjut
+
+Di **Laporan**, pilih perusahaan, karyawan, bulan akhir, dan rentang 3, 6, atau 12 bulan. Tren menggunakan hasil final yang tercatat pada setiap bulan. Bulan yang belum memiliki hasil tampil kosong. Gunakan **Ekspor Excel** untuk mengunduh tren, detail penilaian, dan tindak lanjut, atau **Cetak / PDF** untuk memakai dialog cetak browser.
+
+Tambahkan target dan tenggat dari ringkasan penilaian final. Target muncul di Laporan dan dapat ditandai selesai setelah hasil tindak lanjut diisi. Panel Laporan menampilkan seluruh periode coaching untuk perusahaan atau karyawan yang dipilih. Pengingat di Dashboard tampil ketika aplikasi dibuka dan ada tenggat dalam tujuh hari atau sudah lewat.
+
 ## Pengembangan lokal
 
 ```sh
