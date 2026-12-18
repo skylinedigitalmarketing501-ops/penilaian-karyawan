@@ -1,0 +1,42 @@
+[
+  {
+    "code": "A",
+    "name": "Kedisiplinan",
+    "weight": 15
+  },
+  {
+    "code": "B",
+    "name": "Produktivitas kerja",
+    "weight": 20
+  },
+  {
+    "code": "C",
+    "name": "Kualitas pekerjaan",
+    "weight": 20
+  },
+  {
+    "code": "D",
+    "name": "Tanggung jawab",
+    "weight": 10
+  },
+  {
+    "code": "E",
+    "name": "Sikap dan etika kerja",
+    "weight": 10
+  },
+  {
+    "code": "F",
+    "name": "Kerja sama dan komunikasi",
+    "weight": 10
+  },
+  {
+    "code": "G",
+    "name": "Inisiatif dan pengembangan diri",
+    "weight": 10
+  },
+  {
+    "code": "H",
+    "name": "K3, kebersihan dan kepatuhan",
+    "weight": 5
+  }
+]
